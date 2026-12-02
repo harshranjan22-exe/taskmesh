@@ -1,0 +1,36 @@
+# Environment variables
+.env
+.env.local
+
+# Maven / Java
+target/
+*.jar
+*.war
+*.ear
+*.class
+*.log
+hs_err_pid*
+replay_pid*
+.mvn/timing.properties
+!.mvn/wrapper/maven-wrapper.jar
+
+# IDEs & Editors
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.classpath
+.project
+.settings/
+.factorypath
+
+# Frontend (for future phases)
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini

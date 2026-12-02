@@ -1,0 +1,31 @@
+spring:
+  main:
+    web-application-type: none
+
+  rabbitmq:
+    listener:
+      simple:
+        auto-startup: true
+        acknowledge-mode: manual
+        concurrency: ${WORKER_CONCURRENCY:2}
+        max-concurrency: ${WORKER_MAX_CONCURRENCY:5}
+        prefetch: ${WORKER_PREFETCH:10}
+        default-requeue-rejected: false
+
+taskmesh:
+  outbox:
+    enabled: false
+  retry:
+    enabled: false
+  lease-recovery:
+    enabled: false
+  scheduler:
+    enabled: false
+  worker:
+    heartbeat-enabled: true
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
