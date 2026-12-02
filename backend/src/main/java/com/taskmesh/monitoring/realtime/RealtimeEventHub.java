@@ -2,12 +2,16 @@ package com.taskmesh.monitoring.realtime;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.taskmesh.security.AuthenticatedPrincipal;
+import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
-import org.springframework.context.annotation.Bean;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.data.redis.connection.Message;
 import org.springframework.data.redis.connection.MessageListener;
+import org.springframework.data.redis.connection.RedisConnection;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.listener.ChannelTopic;
 import org.springframework.data.redis.listener.RedisMessageListenerContainer;
@@ -36,18 +40,51 @@ public class RealtimeEventHub implements MessageListener {
     }
 
     private final CopyOnWriteArrayList<Subscriber> subscribers = new CopyOnWriteArrayList<>();
+    private final ObjectProvider<RedisConnectionFactory> connectionFactoryProvider;
     private final ObjectMapper objectMapper;
+    private volatile RedisMessageListenerContainer listenerContainer;
 
-    public RealtimeEventHub(ObjectMapper objectMapper) {
+    public RealtimeEventHub(
+            ObjectProvider<RedisConnectionFactory> connectionFactoryProvider,
+            ObjectMapper objectMapper
+    ) {
+        this.connectionFactoryProvider = connectionFactoryProvider;
         this.objectMapper = objectMapper;
     }
 
-    @Bean
-    RedisMessageListenerContainer realtimeRedisListenerContainer(RedisConnectionFactory connectionFactory) {
-        RedisMessageListenerContainer container = new RedisMessageListenerContainer();
-        container.setConnectionFactory(connectionFactory);
-        container.addMessageListener(this, new ChannelTopic(JobRealtimePublisher.CHANNEL));
-        return container;
+    @EventListener(ApplicationReadyEvent.class)
+    public void startRedisSubscription() {
+        RedisConnectionFactory connectionFactory = connectionFactoryProvider.getIfAvailable();
+        if (connectionFactory == null || this.listenerContainer != null) {
+            return;
+        }
+        try {
+            try (RedisConnection connection = connectionFactory.getConnection()) {
+                connection.ping();
+            }
+            RedisMessageListenerContainer container = new RedisMessageListenerContainer();
+            container.setConnectionFactory(connectionFactory);
+            container.addMessageListener(this, new ChannelTopic(JobRealtimePublisher.CHANNEL));
+            container.afterPropertiesSet();
+            container.start();
+            this.listenerContainer = container;
+            log.info("Subscribed SSE RealtimeEventHub to Redis channel '{}'", JobRealtimePublisher.CHANNEL);
+        } catch (Exception ex) {
+            log.warn("Redis Pub/Sub unavailable at startup; real-time SSE Redis listener disabled: {}",
+                    ex.getMessage());
+        }
+    }
+
+    @PreDestroy
+    public void shutdown() {
+        RedisMessageListenerContainer container = this.listenerContainer;
+        if (container != null) {
+            try {
+                container.destroy();
+            } catch (Exception ex) {
+                log.debug("Ignoring error while shutting down Redis listener container: {}", ex.getMessage());
+            }
+        }
     }
 
     public SseEmitter register(AuthenticatedPrincipal principal) {
