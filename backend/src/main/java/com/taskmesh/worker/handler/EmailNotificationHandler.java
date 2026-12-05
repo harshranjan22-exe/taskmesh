@@ -5,6 +5,7 @@ import com.taskmesh.job.domain.JobType;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.mail.MailException;
@@ -33,11 +34,22 @@ public class EmailNotificationHandler implements JobHandler {
     private final JavaMailSender mailSender;
     private final Clock clock;
     private final String defaultFrom;
+    private final boolean dryRun;
 
     public EmailNotificationHandler(
             ObjectProvider<JavaMailSender> mailSenderProvider,
             Clock clock,
-            @Value("${taskmesh.mail.from:noreply@taskmesh.local}") String defaultFrom
+            String defaultFrom
+    ) {
+        this(mailSenderProvider, clock, defaultFrom, false);
+    }
+
+    @Autowired
+    public EmailNotificationHandler(
+            ObjectProvider<JavaMailSender> mailSenderProvider,
+            Clock clock,
+            @Value("${taskmesh.mail.from:noreply@taskmesh.local}") String defaultFrom,
+            @Value("${taskmesh.mail.dry-run:false}") boolean dryRun
     ) {
         JavaMailSender resolved = mailSenderProvider.getIfAvailable();
         if (resolved == null) {
@@ -49,6 +61,7 @@ public class EmailNotificationHandler implements JobHandler {
         this.mailSender = resolved;
         this.clock = clock;
         this.defaultFrom = defaultFrom;
+        this.dryRun = dryRun;
     }
 
     @Override
@@ -99,7 +112,9 @@ public class EmailNotificationHandler implements JobHandler {
                 helper.addAttachment(filename, new ByteArrayResource(attachmentBytes));
             }
 
-            mailSender.send(message);
+            if (!dryRun) {
+                mailSender.send(message);
+            }
         } catch (MailException | MessagingException ex) {
             throw new IllegalStateException("SMTP delivery error to " + recipient + ": " + ex.getMessage(), ex);
         }
@@ -107,6 +122,9 @@ public class EmailNotificationHandler implements JobHandler {
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("sent", true);
+        if (dryRun) {
+            result.put("dryRun", true);
+        }
         result.put("to", recipient);
         result.put("from", fromAddress);
         result.put("subject", subject);

@@ -18,4 +18,4 @@ RUN chown taskmesh:taskmesh /app/app.jar
 USER taskmesh
 EXPOSE 8080
 
-ENTRYPOINT ["java", "-Djava.awt.headless=true", "-jar", "/app/app.jar"]
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-Djava.awt.headless=true", "-jar", "/app/app.jar"]

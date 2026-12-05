@@ -6,8 +6,10 @@ export interface AppSettings {
 
 const STORAGE_KEY = 'taskmesh.ui.settings';
 
+const ENV_API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+
 const DEFAULT_SETTINGS: AppSettings = {
-  apiBaseUrl: '',
+  apiBaseUrl: ENV_API_BASE_URL,
   autoRefreshMs: 5000,
   defaultPageSize: 20,
 };
@@ -20,7 +22,10 @@ export function loadSettings(): AppSettings {
     }
     const parsed = JSON.parse(raw) as Partial<AppSettings>;
     return {
-      apiBaseUrl: typeof parsed.apiBaseUrl === 'string' ? parsed.apiBaseUrl.replace(/\/+$/, '') : '',
+      apiBaseUrl:
+        typeof parsed.apiBaseUrl === 'string' && parsed.apiBaseUrl.trim().length > 0
+          ? parsed.apiBaseUrl.trim().replace(/\/+$/, '')
+          : ENV_API_BASE_URL,
       autoRefreshMs: typeof parsed.autoRefreshMs === 'number' ? parsed.autoRefreshMs : 5000,
       defaultPageSize: typeof parsed.defaultPageSize === 'number' ? parsed.defaultPageSize : 20,
     };

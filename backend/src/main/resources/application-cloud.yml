@@ -1,0 +1,41 @@
+spring:
+  main:
+    web-application-type: servlet
+
+  datasource:
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:10}
+
+  rabbitmq:
+    listener:
+      simple:
+        auto-startup: true
+        acknowledge-mode: manual
+        concurrency: ${WORKER_CONCURRENCY:2}
+        max-concurrency: ${WORKER_MAX_CONCURRENCY:4}
+        prefetch: ${WORKER_PREFETCH:10}
+        default-requeue-rejected: false
+
+server:
+  port: ${PORT:${API_PORT:8080}}
+
+taskmesh:
+  outbox:
+    enabled: true
+  retry:
+    enabled: true
+  lease-recovery:
+    enabled: true
+  scheduler:
+    enabled: true
+  rate-limit:
+    enabled: true
+  worker:
+    heartbeat-enabled: true
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
